@@ -1,0 +1,47 @@
+name: Windows Client
+
+on:
+  push:
+    branches:
+      - main
+      - "feat/windows-client-foundation"
+    paths:
+      - "modules/windows-client/**"
+      - "modules/atc-game/**"
+      - ".github/workflows/windows-client.yml"
+  pull_request:
+    paths:
+      - "modules/windows-client/**"
+      - "modules/atc-game/**"
+      - ".github/workflows/windows-client.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-client-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows-x86_64:
+    name: Windows x86_64 / format-test-release
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install stable Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+          components: rustfmt
+
+      - name: Verify formatting
+        run: cargo fmt --manifest-path modules/windows-client/Cargo.toml -- --check
+
+      - name: Run unit tests
+        run: cargo test --manifest-path modules/windows-client/Cargo.toml --target x86_64-pc-windows-msvc
+
+      - name: Build release executable
+        run: cargo build --manifest-path modules/windows-client/Cargo.toml --release --target x86_64-pc-windows-msvc
