@@ -26,6 +26,7 @@ REPO_ROOT = __file__.rsplit("/tests/", 1)[0]
 
 # ------------------------------------------------- Stub: blockchain-Basispaket
 
+
 def _install_base_contract_stub():
     if "blockchain" in sys.modules and hasattr(
         sys.modules.get("blockchain.contracts.base.base_contract", types.SimpleNamespace()),
@@ -66,6 +67,7 @@ def _install_base_contract_stub():
 _install_base_contract_stub()
 
 
+
 def _load(rel):
     spec = importlib.util.spec_from_file_location(
         "gc_" + rel.split("/")[-1].replace(".py", ""), REPO_ROOT + "/" + rel
@@ -76,6 +78,7 @@ def _load(rel):
 
 
 # ---------------------------------------------------- Genesis-Chronicles-Vertrag
+
 
 class TestGenesisChroniclesContract:
     def test_full_lifecycle(self):
@@ -131,6 +134,7 @@ class TestGenesisChroniclesContract:
 
 # --------------------------------------------------------- Marketplace-Vertrag
 
+
 class _Fixture:
     def __init__(self):
         gc = _load("contracts/genesis_chronicles_contract.py")
@@ -142,6 +146,7 @@ class _Fixture:
         self.tid = minted["genesis_chronicles"]["token_id"]
         self.market.set_token_contract(self.genesis)
         self.market.set_balance_oracle({"alice": 10.0, "bob": 500.0})
+
 
 
 class TestMarketplaceContract:
@@ -209,6 +214,7 @@ class TestMarketplaceContract:
 
 # ------------------------------------------------------------- Battle-Engine
 
+
 class TestBattleEngine:
     def test_battle_runs_and_reports(self):
         gc = _load("contracts/genesis_chronicles_contract.py")
@@ -220,12 +226,24 @@ class TestBattleEngine:
         engine = be.BattleEngine(seed="deterministic-test")
         move = be.Move(name="Neon-Blast", element=be.Element.NEON, power=60, accuracy=0.9, pp=10)
         f1 = be.BattleGenesisChronicles(
-            name="Alpha", element=be.Element.NEON, hp=100, max_hp=100,
-            attack=50, defense=30, speed=40, moves=[move],
+            name="Alpha",
+            element=be.Element.NEON,
+            hp=100,
+            max_hp=100,
+            attack=50,
+            defense=30,
+            speed=40,
+            moves=[move],
         )
         f2 = be.BattleGenesisChronicles(
-            name="Beta", element=be.Element.FIRE, hp=100, max_hp=100,
-            attack=45, defense=35, speed=38, moves=[move],
+            name="Beta",
+            element=be.Element.FIRE,
+            hp=100,
+            max_hp=100,
+            attack=45,
+            defense=35,
+            speed=38,
+            moves=[move],
         )
         result = engine.battle(f1, f2)
         assert result is not None
@@ -241,9 +259,11 @@ class TestBattleEngine:
 
 # --------------------------------------------------------------- API-Routen
 
+
 class _Args(dict):
     def get(self, k, default=None):
         return dict.get(self, k, default)
+
 
 
 def _install_flask_and_contracts(market_instance):
@@ -275,6 +295,7 @@ def _install_flask_and_contracts(market_instance):
     sc.marketplace = market_instance
     sys.modules["blockchain.smart_contracts"] = sc
     return flask
+
 
 
 class TestMarketplaceRoutes:
