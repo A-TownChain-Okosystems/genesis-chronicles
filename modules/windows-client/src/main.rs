@@ -4,25 +4,29 @@
 //! simulation, assets, and game rules remain owned by their canonical
 //! Genesis Engine / Genesis Chronicles modules.
 
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use atc_game::engine::GameEngine;
+use atc_genesis_renderer::{Camera, CameraMode, CameraRig};
 use winit::{
     application::ApplicationHandler,
     dpi::PhysicalSize,
-    event::{ElementState, WindowEvent},
-    event_loop::{ActiveEventLoop, ControlFlow, EventLoop},
+    event::{DeviceEvent, ElementState, MouseButton, WindowEvent},
+    event_loop::{ActiveEventLoop, ControlFlow, DeviceId, EventLoop},
     keyboard::{KeyCode, PhysicalKey},
-    window::{Window, WindowId},
+    window::{CursorGrabMode, Window, WindowId},
 };
 
 const WINDOW_TITLE: &str = "Genesis Chronicles";
 const DEFAULT_WINDOW_SIZE: PhysicalSize<u32> = PhysicalSize::new(1280, 720);
+const FRAME_INTERVAL: Duration = Duration::from_millis(16);
+const CAMERA_FOCUS: [f32; 3] = [0.0, 0.0, 0.0];
 
 struct WindowsClient {
     window: Option<Window>,
     game: GameEngine,
-    last_redraw: Instant,
+    camera_rig: CameraRig,
+    mouse_look_active: bool,
 }
 
 impl WindowsClient {
@@ -33,7 +37,8 @@ impl WindowsClient {
         Self {
             window: None,
             game,
-            last_redraw: Instant::now(),
+            camera_rig: CameraRig::default(),
+            mouse_look_active: false,
         }
     }
 
@@ -53,6 +58,40 @@ impl WindowsClient {
                 eprintln!("Failed to create Genesis Chronicles window: {error}");
                 event_loop.exit();
             }
+        }
+    }
+
+    fn active_camera(&self) -> Camera {
+        self.camera_rig.camera(CAMERA_FOCUS)
+    }
+
+    fn update_camera_title(&self) {
+        if let Some(window) = self.window.as_ref() {
+            let perspective = match self.camera_rig.mode() {
+                CameraMode::FirstPerson => "First Person",
+                CameraMode::ThirdPerson => "Third Person",
+            };
+            window.set_title(&format!("{WINDOW_TITLE} — {perspective}"));
+        }
+    }
+
+    fn set_mouse_look(&mut self, active: bool) {
+        let Some(window) = self.window.as_ref() else {
+            self.mouse_look_active = false;
+            return;
+        };
+
+        if active {
+            let captured = window
+                .set_cursor_grab(CursorGrabMode::Locked)
+                .or_else(|_| window.set_cursor_grab(CursorGrabMode::Confined))
+                .is_ok();
+            self.mouse_look_active = captured;
+            window.set_cursor_visible(!captured);
+        } else {
+            let _ = window.set_cursor_grab(CursorGrabMode::None);
+            window.set_cursor_visible(true);
+            self.mouse_look_active = false;
         }
     }
 }
@@ -83,19 +122,47 @@ impl ApplicationHandler for WindowsClient {
             {
                 event_loop.exit();
             }
+            WindowEvent::KeyboardInput { event, .. }
+                if event.state == ElementState::Pressed
+                    && event.physical_key == PhysicalKey::Code(KeyCode::KeyV) =>
+            {
+                self.camera_rig.toggle_mode();
+                self.update_camera_title();
+                let _ = self.active_camera();
+            }
+            WindowEvent::MouseInput {
+                state,
+                button: MouseButton::Right,
+                ..
+            } => self.set_mouse_look(state == ElementState::Pressed),
+            WindowEvent::Focused(false) => self.set_mouse_look(false),
             WindowEvent::RedrawRequested => {
-                // The native host is intentionally renderer-agnostic.
-                // A production renderer must be supplied by genesis-engine;
-                // this client must not introduce a second rendering SSOT.
+                // Camera state is supplied by the canonical Genesis Engine API.
+                // No GPU backend is connected at this gate, so no scene is drawn.
+                let _camera = self.active_camera();
                 self.game.update();
-                self.last_redraw = Instant::now();
             }
             _ => {}
         }
     }
 
+    fn device_event(
+        &mut self,
+        _event_loop: &ActiveEventLoop,
+        _device_id: DeviceId,
+        event: DeviceEvent,
+    ) {
+        if let DeviceEvent::MouseMotion { delta } = event {
+            if self.mouse_look_active {
+                self.camera_rig.rotate(delta.0 as f32, delta.1 as f32);
+            }
+        }
+    }
+
     fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
-        event_loop.set_control_flow(ControlFlow::Wait);
+        event_loop.set_control_flow(ControlFlow::WaitUntil(
+            Instant::now() + FRAME_INTERVAL,
+        ));
         if let Some(window) = self.window.as_ref() {
             window.request_redraw();
         }
@@ -128,5 +195,28 @@ mod tests {
 
         assert!(game.is_running());
         assert_eq!(game.update(), 1);
+    }
+
+    #[test]
+    fn canonical_camera_rig_switches_perspective() {
+        let mut rig = CameraRig::default();
+        assert_eq!(rig.mode(), CameraMode::ThirdPerson);
+
+        rig.toggle_mode();
+        assert_eq!(rig.mode(), CameraMode::FirstPerson);
+
+        let camera = rig.camera(CAMERA_FOCUS);
+        assert!((camera.position[1] - 1.65).abs() < 0.0001);
+        assert!(camera.far > camera.near);
+    }
+
+    #[test]
+    fn camera_input_rejects_non_finite_deltas() {
+        let mut rig = CameraRig::default();
+        let before = rig.camera(CAMERA_FOCUS);
+
+        rig.rotate(f32::NAN, f32::INFINITY);
+
+        assert_eq!(rig.camera(CAMERA_FOCUS), before);
     }
 }

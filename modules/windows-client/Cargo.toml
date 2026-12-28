@@ -8,6 +8,7 @@ license = "Apache-2.0"
 
 [dependencies]
 atc_game = { package = "atc_game", path = "../atc-game" }
+atc-genesis-renderer = { git = "https://github.com/A-TownChain-Okosystems/genesis-engine", rev = "7bdbe2a80eb74c4ccff470f5faa4cc0c42280fe6", package = "atc-genesis-renderer" }
 winit = "=0.30.12"
 
 [[bin]]
