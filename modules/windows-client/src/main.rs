@@ -11,8 +11,8 @@ use atc_genesis_renderer::{Camera, CameraMode, CameraRig};
 use winit::{
     application::ApplicationHandler,
     dpi::PhysicalSize,
-    event::{DeviceEvent, ElementState, MouseButton, WindowEvent},
-    event_loop::{ActiveEventLoop, ControlFlow, DeviceId, EventLoop},
+    event::{DeviceEvent, DeviceId, ElementState, MouseButton, WindowEvent},
+    event_loop::{ActiveEventLoop, ControlFlow, EventLoop},
     keyboard::{KeyCode, PhysicalKey},
     window::{CursorGrabMode, Window, WindowId},
 };
@@ -128,7 +128,6 @@ impl ApplicationHandler for WindowsClient {
             {
                 self.camera_rig.toggle_mode();
                 self.update_camera_title();
-                let _ = self.active_camera();
             }
             WindowEvent::MouseInput {
                 state,
@@ -160,9 +159,7 @@ impl ApplicationHandler for WindowsClient {
     }
 
     fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
-        event_loop.set_control_flow(ControlFlow::WaitUntil(
-            Instant::now() + FRAME_INTERVAL,
-        ));
+        event_loop.set_control_flow(ControlFlow::WaitUntil(Instant::now() + FRAME_INTERVAL));
         if let Some(window) = self.window.as_ref() {
             window.request_redraw();
         }
